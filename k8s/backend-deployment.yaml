@@ -18,7 +18,7 @@ spec:
         - name: backend
           # This tag gets overwritten by CI/CD (see .github/workflows/deploy.yml)
           # and by `kubectl set image` when you deploy manually.
-          image: devops-challenge-backend:latest
+          image: shaikhfiza/devops-challenge-backend:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5000
