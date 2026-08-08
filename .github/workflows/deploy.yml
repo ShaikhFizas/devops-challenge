@@ -1,0 +1,45 @@
+name: Build and Deploy
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  build-and-push:
+    # Builds on GitHub's cloud runner - this part works from anywhere.
+    runs-on: ubuntu-latest
+    outputs:
+      image_tag: ${{ steps.vars.outputs.image_tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set image tag
+        id: vars
+        run: echo "image_tag=${{ secrets.DOCKERHUB_USERNAME }}/devops-challenge-backend:${{ github.sha }}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./app
+          push: true
+          tags: |
+            ${{ steps.vars.outputs.image_tag }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/devops-challenge-backend:latest
+
+  deploy:
+    # Runs on YOUR laptop, registered as a self-hosted runner, because
+    # that's the only machine that can see your Minikube cluster.
+    # (GitHub's cloud runners cannot reach a local Minikube instance.)
+    needs: build-and-push
+    runs-on: self-hosted
+    steps:
+      - name: Deploy new image to Minikube
+        run: |
+          kubectl set image deployment/backend backend=${{ needs.build-and-push.outputs.image_tag }}
+          kubectl rollout status deployment/backend --timeout=120s
